@@ -1,0 +1,27 @@
+# Sensitive Wi-Fi & Local Credentials (NEVER COMMIT)
+firmware/main/wifi_credentials.h
+*credentials*.h
+.env
+
+# Python Virtual Environments & Cache
+simulation/env/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# ESP-IDF Build Artifacts & SDK Config
+firmware/build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/managed_components/
+firmware/dependencies.lock
+
+# Captured Serial / HIL Telemetry Logs
+*.log
+*.csv
+
+# OS & IDE Files
+.DS_Store
+Thumbs.db
+.vscode/
