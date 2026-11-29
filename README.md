@@ -2,7 +2,8 @@
 
 Current Progress Video: 
 https://github.com/user-attachments/assets/f7c5d072-e5f7-42a4-bd51-45d443644aed
-Demo: SM-S2309S tracking the on-chip DLQR reference trajectory (unloaded servo; model J assumes the ESP32-CAM board as payload). Loaded-payload test and system ID are on the roadmap.
+
+*Demo: SM-S2309S tracking the on-chip DLQR reference trajectory (unloaded servo; model J assumes the ESP32-CAM board as payload). Loaded-payload test and system ID are on the roadmap.*
 
 
 An embedded control systems and computer vision project implementing a **Discrete-Time Linear Quadratic Regulator (DLQR)** with **Zero-Order Hold (ZOH)** plant discretization on a **Freenove ESP32-WROVER CAM** microcontroller driving an **SM-S2309S** micro servo actuator.
