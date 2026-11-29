@@ -11,9 +11,9 @@ The control pipeline synthesizes state-feedback gains in Python (`scipy.signal.c
 | Subsystem | Current Status | Execution Target | Notes |
 | :--- | :--- | :--- | :--- |
 | **2-Axis ZOH Plant + DLQR Synthesis** | **Validated (Simulation & On-Chip Reference Model)** | Python (`SciPy`) & ESP32 Core 1 (`200 Hz`) | Full 4-state $[\theta_y, \dot{\theta}_y, \theta_p, \dot{\theta}_p]^T$ ZOH model and DLQR law run on-chip at $200\text{ Hz}$ |
-| **Yaw Axis Physical Actuation** | **Validated on Hardware** | ESP32 `GPIO 13` (`50 Hz` 14-bit LEDC PWM) | Physical SM-S2309S servo tracks the simulated Yaw trajectory $x_0$ (or single-axis visual centroid feedback) |
+| **Yaw Axis Physical Actuation** | **Validated on Hardware** | ESP32 `GPIO 13` (`50 Hz` 14-bit LEDC PWM) | Physical SM-S2309S servo tracks the simulated Yaw trajectory `x[0]` (or single-axis visual centroid feedback) |
 | **OV2640 Camera Streaming & 2D Centroid** | **Validated on Hardware** | ESP32 Core 0 (`~25–28 FPS` QVGA) | Supports HTTP MJPEG streaming or grayscale spatial-moment centroid extraction |
-| **Pitch Axis Physical Servo (`GPIO 14`)** | **Planned** | Simulated on-chip ($x_2, x_3$) | Second servo & 2-DOF pan-tilt CAD mount pending |
+| **Pitch Axis Physical Servo (`GPIO 14`)** | **Planned** | Simulated on-chip (`x[2]`, `x[3]`) | Second servo & 2-DOF pan-tilt CAD mount pending |
 | **Empirical System ID & State Observer** | **Planned** | Offline Python ID $\rightarrow$ ESP32 Luenberger/Kalman | Current $J$ and $b$ are analytical estimates from geometry and datasheet limits |
 
 ---
@@ -59,13 +59,13 @@ Defining the state vector $x \in \mathbb{R}^4$ and control torque input vector $
 
 $$
 x = \begin{bmatrix}
-\theta_y \\\\
-\dot{\theta}_y \\\\
-\theta_p \\\\
+\theta_y \\
+\dot{\theta}_y \\
+\theta_p \\
 \dot{\theta}_p
 \end{bmatrix}, \qquad
 u = \begin{bmatrix}
-\tau_y \\\\
+\tau_y \\
 \tau_p
 \end{bmatrix}
 $$
@@ -74,15 +74,15 @@ gives the continuous-time Linear Time-Invariant (LTI) state-space system $\dot{x
 
 $$
 A = \begin{bmatrix}
-0 & 1 & 0 & 0 \\\\
-0 & -\frac{b_y}{J_y} & 0 & 0 \\\\
-0 & 0 & 0 & 1 \\\\
+0 & 1 & 0 & 0 \\
+0 & -\frac{b_y}{J_y} & 0 & 0 \\
+0 & 0 & 0 & 1 \\
 0 & 0 & 0 & -\frac{b_p}{J_p}
 \end{bmatrix}, \qquad
 B = \begin{bmatrix}
-0 & 0 \\\\
-\frac{1}{J_y} & 0 \\\\
-0 & 0 \\\\
+0 & 0 \\
+\frac{1}{J_y} & 0 \\
+0 & 0 \\
 0 & \frac{1}{J_p}
 \end{bmatrix}, \qquad
 C = I_4, \qquad
@@ -123,18 +123,18 @@ where:
 
 $$
 A_d = e^{A \Delta t} = \begin{bmatrix}
-1 & 4.7254 \times 10^{-3} & 0 & 0 \\\\
-0 & 0.89103 & 0 & 0 \\\\
-0 & 0 & 1 & 4.6114 \times 10^{-3} \\\\
+1 & 4.7254 \times 10^{-3} & 0 & 0 \\
+0 & 0.89103 & 0 & 0 \\
+0 & 0 & 1 & 4.6114 \times 10^{-3} \\
 0 & 0 & 0 & 0.84648
 \end{bmatrix}
 $$
 
 $$
 B_d = \left(\int_0^{\Delta t} e^{A \tau} d\tau\right) B = \begin{bmatrix}
-0.22882 & 0 \\\\
-90.873 & 0 \\\\
-0 & 0.64697 \\\\
+0.22882 & 0 \\
+90.873 & 0 \\
+0 & 0.64697 \\
 0 & 255.864
 \end{bmatrix}
 $$
@@ -164,7 +164,7 @@ yields the discrete-time state-feedback gain matrix $K_{\text{dlqr}} = (R + B_d^
 
 $$
 K_{\text{dlqr}} = \begin{bmatrix}
-0.066251 & 0.0028512 & 0 & 0 \\\\
+0.066251 & 0.0028512 & 0 & 0 \\
 0 & 0 & 0.062085 & 0.0021449
 \end{bmatrix}
 $$
@@ -254,4 +254,4 @@ idf.py -p COM5 build flash monitor
 ## Future Roadmap
 - **System Identification & PD Baseline Comparison:** Fit empirical effective inertia $J$, damping $b$, and servo actuator lag time constant $\tau_s$ from logged step-response data, and overlay closed-loop DLQR tracking against a standard PD baseline.
 - **Discrete State Observer (Kalman / Luenberger Filter):** Estimate true angular velocity $\dot{\theta}$ from multi-rate ($\sim 25\text{ Hz}$) delayed camera bearing measurements (or an analog servo wiper tap / external IMU) to replace open-loop ZOH state propagation between frames.
-- **Full 2-Axis Pan-Tilt Servo Deployment & CAD Enclosure:** Integrate a second micro servo on `GPIO 14` (`LEDC_CHANNEL_3`) to physically actuate the Pitch state $x[2]$ and house the electronics in a custom 3D-printed 2-DOF gimbal mount.
+- **Full 2-Axis Pan-Tilt Servo Deployment & CAD Enclosure:** Integrate a second micro servo on `GPIO 14` (`LEDC_CHANNEL_3`) to physically actuate the Pitch state `x[2]` and house the electronics in a custom 3D-printed 2-DOF gimbal mount.
