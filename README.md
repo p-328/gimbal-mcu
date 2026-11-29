@@ -55,11 +55,37 @@ $$J_y \ddot{\theta}_y + b_y \dot{\theta}_y = \tau_y, \qquad J_p \ddot{\theta}_p 
 
 Defining the state vector $x \in \mathbb{R}^4$ and control torque input vector $u \in \mathbb{R}^2$:
 
-$$x = \begin{bmatrix} \theta_y \\ \dot{\theta}_y \\ \theta_p \\ \dot{\theta}_p \end{bmatrix}, \qquad u = \begin{bmatrix} \tau_y \\ \tau_p \end{bmatrix}$$
+$$
+x = \begin{bmatrix}
+\theta_y \\
+\dot{\theta}_y \\
+\theta_p \\
+\dot{\theta}_p
+\end{bmatrix}, \qquad
+u = \begin{bmatrix}
+\tau_y \\
+\tau_p
+\end{bmatrix}
+$$
 
 gives the continuous-time Linear Time-Invariant (LTI) state-space system $\dot{x}(t) = A x(t) + B u(t)$:
 
-$$A = \begin{bmatrix} 0 & 1 & 0 & 0 \\ 0 & -\frac{b_y}{J_y} & 0 & 0 \\ 0 & 0 & 0 & 1 \\ 0 & 0 & 0 & -\frac{b_p}{J_p} \end{bmatrix}, \qquad B = \begin{bmatrix} 0 & 0 \\ \frac{1}{J_y} & 0 \\ 0 & 0 \\ 0 & \frac{1}{J_p} \end{bmatrix}, \qquad C = I_4, \qquad D = 0_{4\times 2}$$
+$$
+A = \begin{bmatrix}
+0 & 1 & 0 & 0 \\
+0 & -\frac{b_y}{J_y} & 0 & 0 \\
+0 & 0 & 0 & 1 \\
+0 & 0 & 0 & -\frac{b_p}{J_p}
+\end{bmatrix}, \qquad
+B = \begin{bmatrix}
+0 & 0 \\
+\frac{1}{J_y} & 0 \\
+0 & 0 \\
+0 & \frac{1}{J_p}
+\end{bmatrix}, \qquad
+C = I_4, \qquad
+D = 0_{4\times 2}
+$$
 
 #### Estimated Physical Parameters (Freenove ESP32-WROVER + SM-S2309S)
 Rather than direct system-identification measurements, the plant parameters below are **first-principles analytical estimates** derived from the Freenove ESP32-WROVER CAM + breakout PCB geometry ($m \approx 0.060\ \text{kg}$, $68\ \text{mm} \times 53\ \text{mm}$ rectangular plate inertia $J = \frac{1}{12}m(L^2 + W^2)$ plus reflected gear inertia) and the SM-S2309S datasheet limits ($5\ \text{V}$ stall torque $\tau_{\max} \approx 0.098\ \text{N}\cdot\text{m}$, no-load speed $\omega_{\max} \approx 8.73\ \text{rad/s}$):
@@ -87,34 +113,65 @@ A key practical distinction exists between an idealized torque-driven DC gimbal 
 ### 3. Exact Zero-Order Hold (ZOH) Discretization
 Because a forward Euler approximation ($x_{k+1} = x_k + \Delta t \dot{x}_k$) introduces numerical integration drift and becomes unstable for low-inertia axes when $|\lambda_{\max}| \Delta t > 2$, the continuous plant is discretized **exactly** over the MCU sample period $\Delta t = 0.005\ \text{s}$ ($200\text{ Hz}$) assuming Zero-Order Hold on $u_k$:
 
-$$x_{k+1} = A_d x_k + B_d u_k$$
+$$
+x_{k+1} = A_d x_k + B_d u_k
+$$
 
 where:
 
-$$A_d = e^{A \Delta t} = \begin{bmatrix} 1 & 4.7254 \times 10^{-3} & 0 & 0 \\ 0 & 0.89103 & 0 & 0 \\ 0 & 0 & 1 & 4.6114 \times 10^{-3} \\ 0 & 0 & 0 & 0.84648 \end{bmatrix}, \qquad B_d = \left(\int_0^{\Delta t} e^{A \tau} d\tau\right) B = \begin{bmatrix} 0.22882 & 0 \\ 90.873 & 0 \\ 0 & 0.64697 \\ 0 & 255.864 \end{bmatrix}$$
+$$
+A_d = e^{A \Delta t} = \begin{bmatrix}
+1 & 4.7254 \times 10^{-3} & 0 & 0 \\
+0 & 0.89103 & 0 & 0 \\
+0 & 0 & 1 & 4.6114 \times 10^{-3} \\
+0 & 0 & 0 & 0.84648
+\end{bmatrix}
+$$
+
+$$
+B_d = \left(\int_0^{\Delta t} e^{A \tau} d\tau\right) B = \begin{bmatrix}
+0.22882 & 0 \\
+90.873 & 0 \\
+0 & 0.64697 \\
+0 & 255.864
+\end{bmatrix}
+$$
 
 ---
 
 ### 4. Discrete-Time LQR (DLQR) Optimal Control Synthesis
 To drive the gimbal state $x_k$ to a target reference state $x_{\text{ref}} = [\theta_{y,\text{ref}},\ 0,\ \theta_{p,\text{ref}},\ 0]^T$ while respecting the SM-S2309S stall torque limit ($\pm 0.098\ \text{N}\cdot\text{m}$), we minimize the infinite-horizon discrete quadratic cost functional:
 
-$$J_{\text{LQR}} = \sum_{k=0}^{\infty} \left( (x_k - x_{\text{ref}})^T Q (x_k - x_{\text{ref}}) + u_k^T R u_k \right)$$
+$$
+J_{\text{LQR}} = \sum_{k=0}^{\infty} \left( (x_k - x_{\text{ref}})^T Q (x_k - x_{\text{ref}}) + u_k^T R u_k \right)
+$$
 
 with state and control penalty matrices tuned empirically starting from Bryson's rule to keep peak step torques below $\tau_{\max}$:
 
-$$Q = \text{diag}(25.0,\ 0.02,\ 25.0,\ 0.02), \qquad R = \text{diag}(5000.0,\ 5000.0)$$
+$$
+Q = \text{diag}(25.0,\ 0.02,\ 25.0,\ 0.02), \qquad R = \text{diag}(5000.0,\ 5000.0)
+$$
 
 Solving the **Discrete Algebraic Riccati Equation (DARE)**:
 
-$$P = A_d^T P A_d - (A_d^T P B_d)(R + B_d^T P B_d)^{-1}(B_d^T P A_d) + Q$$
+$$
+P = A_d^T P A_d - (A_d^T P B_d)(R + B_d^T P B_d)^{-1}(B_d^T P A_d) + Q
+$$
 
 yields the discrete-time state-feedback gain matrix $K_{\text{dlqr}} = (R + B_d^T P B_d)^{-1}(B_d^T P A_d)$:
 
-$$K_{\text{dlqr}} = \begin{bmatrix} 0.066251 & 0.0028512 & 0 & 0 \\ 0 & 0 & 0.062085 & 0.0021449 \end{bmatrix}$$
+$$
+K_{\text{dlqr}} = \begin{bmatrix}
+0.066251 & 0.0028512 & 0 & 0 \\
+0 & 0 & 0.062085 & 0.0021449
+\end{bmatrix}
+$$
 
 and the fixed-rate feedback control law executed at $200\text{ Hz}$ on the ESP32:
 
-$$u_k = \text{sat}_{\pm \tau_{\max}}\!\left( -K_{\text{dlqr}} (x_k - x_{\text{ref}}) \right)$$
+$$
+u_k = \text{sat}_{\pm \tau_{\max}}\!\left( -K_{\text{dlqr}} (x_k - x_{\text{ref}}) \right)
+$$
 
 ---
 
